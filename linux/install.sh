@@ -277,7 +277,7 @@ if [ "$DKMS_STATE" = "NONE" ]; then
 PACKAGE_NAME="aic8800"
 PACKAGE_VERSION="radxa"
 
-MAKE[0]="make -C ${kernel_source_dir} M=${dkms_tree}/aic8800/radxa/build/aic_load_fw modules && make -C ${kernel_source_dir} M=${dkms_tree}/aic8800/radxa/build/aic8800_fdrv modules"
+MAKE[0]="make -C ${kernel_source_dir} M=${dkms_tree}/aic8800/radxa/build/aic_load_fw modules && make -C ${kernel_source_dir} M=${dkms_tree}/aic8800/radxa/build/aic8800_fdrv KBUILD_EXTRA_SYMBOLS=${dkms_tree}/aic8800/radxa/build/aic_load_fw/Module.symvers modules"
 CLEAN="make -C ${kernel_source_dir} M=${dkms_tree}/aic8800/radxa/build/aic_load_fw clean; make -C ${kernel_source_dir} M=${dkms_tree}/aic8800/radxa/build/aic8800_fdrv clean"
 
 BUILT_MODULE_NAME[0]="aic_load_fw"
@@ -416,6 +416,16 @@ if [ -n "$DKMS_SRC" ]; then
             echo "  -> Added a69c:8d83 to WiFi USB ID table."
             NEED_DKMS_REBUILD=1
         fi
+    fi
+fi
+
+# 2h2. Common: Ensure aic8800_fdrv build sees aic_load_fw exported symbols
+# (newer kernels make unresolved modpost symbols a hard error)
+if [ -n "$DKMS_SRC" ] && [ -f "$DKMS_SRC/dkms.conf" ]; then
+    if ! grep -q "KBUILD_EXTRA_SYMBOLS" "$DKMS_SRC/dkms.conf"; then
+        echo -e "  -> ${CYAN}Patching dkms.conf to pass KBUILD_EXTRA_SYMBOLS...${NC}"
+        sed -i 's|\(M=[^ ]*/aic8800_fdrv\) modules|\1 KBUILD_EXTRA_SYMBOLS=${dkms_tree}/aic8800/radxa/build/aic_load_fw/Module.symvers modules|' "$DKMS_SRC/dkms.conf"
+        NEED_DKMS_REBUILD=1
     fi
 fi
 
